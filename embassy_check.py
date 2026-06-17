@@ -170,9 +170,14 @@ def extract_date_label(image_url: str) -> str:
 def main():
     today_str = datetime.now().strftime("%d %b %Y")
 
+    print(f"[{today_str}] Starting embassy check for {HELPER_NAME} ({HELPER_PASSPORT})")
+    print(f"Fetching homepage: {EMBASSY_URL}")
+
     try:
         html = fetch_homepage_html()
+        print("Homepage fetched successfully.")
     except requests.RequestException as e:
+        print(f"ERROR fetching homepage: {e}")
         send_telegram(
             f"⚠️ Embassy check FAILED ({today_str})\n"
             f"Could not even load the embassy website. Error: {e}\n"
@@ -181,8 +186,12 @@ def main():
         return
 
     image_urls = find_this_week_image_urls(html)
+    print(f"Found {len(image_urls)} candidate image URL(s) for this week:")
+    for u in image_urls:
+        print(f"  - {u}")
 
     if not image_urls:
+        print("No matching images found — sending warning message.")
         send_telegram(
             f"⚠️ Embassy check done ({today_str})\n"
             f"Could not find expected renewal-list images this week — "
@@ -195,19 +204,27 @@ def main():
     failed_downloads = []
 
     for url in image_urls:
+        print(f"Downloading: {url}")
         image_bytes = download_image(url)
         if image_bytes is None:
+            print(f"  FAILED to download or not an image: {url}")
             failed_downloads.append(url)
             continue
 
+        print(f"  Downloaded OK ({len(image_bytes)} bytes). Asking Claude to check for match...")
         result = ask_claude_if_name_present(image_bytes, url)
+        print(f"  Claude result: found={result['found']} detail={result['detail'][:120]}")
         if result["found"]:
             found_result = {
                 "date_label": extract_date_label(url),
                 "detail": result["detail"],
                 "url": url,
             }
+            print(f"  MATCH FOUND on {found_result['date_label']}. Stopping further checks.")
             break  # stop as soon as we find her
+
+    print(f"Finished checking. Images checked: {len(image_urls) - len(failed_downloads)}/{len(image_urls)}. "
+          f"Failed downloads: {len(failed_downloads)}. Match found: {found_result is not None}")
 
     if found_result:
         send_telegram(
@@ -217,6 +234,7 @@ def main():
             f"Detail: {found_result['detail']}\n"
             f"Source image: {found_result['url']}"
         )
+        print("Telegram message sent (FOUND).")
     else:
         note = ""
         if failed_downloads:
@@ -231,6 +249,7 @@ def main():
             f"({len(image_urls)} image(s) checked)."
             f"{note}"
         )
+        print("Telegram message sent (NOT FOUND).")
 
 
 if __name__ == "__main__":
