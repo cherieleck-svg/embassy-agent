@@ -58,8 +58,12 @@ def find_this_week_image_urls(html: str) -> list[str]:
     Pattern: 1-2 digit day, month name, single letter, .jpeg/.jpg (case-insensitive)
     Returns full URLs, in the order they appear on the page.
     """
+    # Structural pattern: day (1-2 digits) + month letters (any spelling, 2-9 chars)
+    # + image suffix (A-E) + .jpeg/.jpg, hosted at root of myanmarembassy.sg
+    # Intentionally loose on month spelling to handle JUL/JULY/JULY etc.
+    # without needing regex updates every time the embassy changes their naming convention.
     pattern = re.compile(
-        r'(?:https?://(?:www\.)?myanmarembassy\.sg/)?(\d{1,2}(?:JAN|FEB|MAR|APR|MAY|JUNE|JUL|AUG|SEP|OCT|NOV|DEC)[A-D])\.(?:jpeg|jpg)',
+        r'http://(?:www\.)?myanmarembassy\.sg/(\d{1,2}[A-Z]{2,9}[A-E])\.(?:jpeg|jpg)',
         re.IGNORECASE
     )
     matches = pattern.findall(html)
